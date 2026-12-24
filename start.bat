@@ -1,11 +1,13 @@
 @echo off
-setlocal EnableDelayedExpansion
+setlocal
 title Citation Checker
 
 cd /d "%~dp0"
 
 set "SILENT=0"
+set "SETUP_ONLY=0"
 if /I "%~1"=="--silent" set "SILENT=1"
+if /I "%~1"=="--setup-only" set "SETUP_ONLY=1"
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -46,20 +48,14 @@ if not exist "node_modules" (
   )
 )
 
+if "%SETUP_ONLY%"=="1" exit /b 0
+
 set "PORT_NUM=3000"
 if defined PORT set "PORT_NUM=%PORT%"
 
 if not exist "data" mkdir "data"
 
-:: If already running, just open the browser
-powershell -NoProfile -Command "try { Invoke-WebRequest -Uri 'http://localhost:%PORT_NUM%/api/health' -UseBasicParsing -TimeoutSec 1 | Out-Null; exit 0 } catch { exit 1 }"
-if not errorlevel 1 (
-  start "" "http://localhost:%PORT_NUM%"
-  exit /b 0
-)
-
-:: Poll /api/health in the background and open the browser only once the server is ready
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i=0; $i -lt 60; $i++) { try { $r = Invoke-WebRequest -Uri 'http://localhost:%PORT_NUM%/api/health' -UseBasicParsing -TimeoutSec 1; if ($r.StatusCode -eq 200) { Start-Process 'http://localhost:%PORT_NUM%'; exit 0 } } catch {}; Start-Sleep -Milliseconds 300 }"
+set "OPEN_BROWSER=1"
 
 if "%SILENT%"=="0" (
   echo.

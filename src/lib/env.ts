@@ -2,7 +2,7 @@ import fs from "node:fs";
 
 export interface ServerConfig {
   port: number;
-  host: string;
+  host?: string;
   dbPath: string;
   contactEmail?: string;
   openAlexApiKey?: string;
@@ -49,7 +49,7 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
 
   return {
     port,
-    host: env.HOST?.trim() || "0.0.0.0",
+    host: env.HOST?.trim() || undefined,
     dbPath: env.DB_PATH?.trim() || "./data/citations.db",
     contactEmail: env.CONTACT_EMAIL?.trim() || undefined,
     openAlexApiKey: env.OPENALEX_API_KEY?.trim() || undefined,

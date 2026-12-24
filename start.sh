@@ -23,6 +23,7 @@ fi
 
 PORT_NUM="${PORT:-3000}"
 URL="http://localhost:${PORT_NUM}"
+HEALTH_URL="http://127.0.0.1:${PORT_NUM}/api/health"
 mkdir -p data
 
 open_browser() {
@@ -34,22 +35,21 @@ open_browser() {
 }
 
 # If already running, just open the browser
-if curl -sf "${URL}/api/health" >/dev/null 2>&1; then
+if curl -sf "${HEALTH_URL}" >/dev/null 2>&1; then
   open_browser
   exit 0
 fi
 
-# Start server in the background so the terminal can close
-nohup npm start > data/server.log 2>&1 &
+# Start server in the background; Node opens the browser once listening
+nohup env OPEN_BROWSER=1 npm start > data/server.log 2>&1 &
 SERVER_PID=$!
 echo "${SERVER_PID}" > data/server.pid
 
-# Wait until /api/health responds before opening the browser
+# Wait until /api/health responds before exiting
 for _ in $(seq 1 50); do
-  if curl -sf "${URL}/api/health" >/dev/null 2>&1; then
+  if curl -sf "${HEALTH_URL}" >/dev/null 2>&1; then
     echo "Citation Checker running at ${URL} (PID ${SERVER_PID})."
     echo "Run ./stop.sh to stop the server."
-    open_browser
     exit 0
   fi
   if ! kill -0 "${SERVER_PID}" >/dev/null 2>&1; then
@@ -60,4 +60,3 @@ for _ in $(seq 1 50); do
 done
 
 echo "Server is still starting — open ${URL} in a moment (logs: data/server.log)."
-open_browser

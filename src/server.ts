@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { fireAndForget, startCachePruner } from "./lib/background";
@@ -7,6 +8,51 @@ import { createInMemoryRateLimiter } from "./lib/rateLimit";
 
 loadDotEnv();
 const config = readServerConfig();
+const shouldOpen = process.argv.includes("--open") || process.env.OPEN_BROWSER === "1";
+
+function openBrowser(url: string): void {
+  try {
+    if (process.platform === "win32") {
+      spawn("cmd", ["/c", "start", "", url], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+      }).unref();
+    } else if (process.platform === "darwin") {
+      spawn("open", [url], {
+        detached: true,
+        stdio: "ignore",
+      }).unref();
+    } else {
+      spawn("xdg-open", [url], {
+        detached: true,
+        stdio: "ignore",
+      }).unref();
+    }
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: "failed to open browser",
+        url,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    );
+  }
+}
+
+async function isAlreadyRunning(port: number): Promise<boolean> {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { ok?: boolean; service?: string };
+    return data.ok === true && data.service === "citation-checker";
+  } catch {
+    return false;
+  }
+}
+
 const db = openSqliteDatabase(config.dbPath);
 
 fireAndForget(
@@ -39,18 +85,57 @@ const server = serve(
     hostname: config.host,
   },
   (info) => {
+    const url = `http://localhost:${info.port}`;
     console.log(
       JSON.stringify({
         message: "citation-checker listening",
-        url: `http://localhost:${info.port}`,
+        url,
         host: info.address,
         port: info.port,
         dbPath: config.dbPath,
         mcpEnabled: Boolean(config.mcpAuthToken),
       })
     );
+    if (shouldOpen) {
+      openBrowser(url);
+    }
   }
 );
+
+server.on("error", async (err: NodeJS.ErrnoException) => {
+  if (err.code === "EADDRINUSE") {
+    if (shouldOpen && (await isAlreadyRunning(config.port))) {
+      const url = `http://localhost:${config.port}`;
+      console.log(
+        JSON.stringify({
+          message: "citation-checker already running; opening browser",
+          url,
+        })
+      );
+      openBrowser(url);
+      clearInterval(pruneTimer);
+      db.close();
+      process.exit(0);
+    }
+    console.error(
+      JSON.stringify({
+        message: "port already in use",
+        port: config.port,
+        error: err.message,
+      })
+    );
+  } else {
+    console.error(
+      JSON.stringify({
+        message: "server error",
+        error: err.message,
+      })
+    );
+  }
+  clearInterval(pruneTimer);
+  db.close();
+  process.exit(1);
+});
 
 let shuttingDown = false;
 function shutdown(signal: string): void {
