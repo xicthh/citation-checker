@@ -14,6 +14,17 @@ No LLM API keys are required. Paste or upload a bibliography (plain text, Markdo
 - **Local Privacy & Persistence:** All audits and lookup caches stay in a local SQLite database with per-browser session isolation (`HttpOnly`, `SameSite=Lax` cookie hashed in SQLite; `Secure` is added automatically on HTTPS).
 - **Security & Operations:** Security headers (`CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, plus `HSTS` over HTTPS), `Cache-Control: no-store` on `/api/*`, strict `Content-Type` (`415`) and JSON validation (`400`), in-memory per-IP rate limiting (`20` requests / `60s` returning `429`), and daily background pruning of expired cache entries.
 
+## Download & Run (No Git Required)
+
+**Prerequisites:** Node.js `>=22.13.0` from [nodejs.org](https://nodejs.org/).
+
+1. Download the release zip from **Releases** (or click **Code → Download ZIP** on GitHub) and unzip it.
+2. Run the launcher for your OS:
+   - **Windows:** Double-click `start.bat`
+   - **macOS / Linux:** Run `./start.sh` (if needed, first run `chmod +x start.sh`)
+
+On first run, the launcher installs dependencies automatically, starts the local server, and opens **http://localhost:3000** in your browser.
+
 ## Quick Start (Local Node.js)
 
 **Prerequisites:** Node.js `>=22.13.0` (uses Node's built-in `node:sqlite`).

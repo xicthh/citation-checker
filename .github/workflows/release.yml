@@ -1,0 +1,32 @@
+name: Release Zip
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build release zip
+        run: |
+          zip -r citation-checker-${GITHUB_REF_NAME}.zip \
+            src \
+            public \
+            migrations \
+            package.json \
+            package-lock.json \
+            .env.example \
+            LICENSE \
+            README.md \
+            start.bat \
+            start.sh
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: citation-checker-${GITHUB_REF_NAME}.zip
