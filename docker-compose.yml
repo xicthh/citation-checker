@@ -1,0 +1,18 @@
+services:
+  citation-checker:
+    build: .
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      DB_PATH: "/app/data/citations.db"
+      CONTACT_EMAIL: "${CONTACT_EMAIL:-}"
+      OPENALEX_API_KEY: "${OPENALEX_API_KEY:-}"
+      MCP_AUTH_TOKEN: "${MCP_AUTH_TOKEN:-}"
+    volumes:
+      - citation-checker-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  citation-checker-data:
