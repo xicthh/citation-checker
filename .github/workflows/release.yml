@@ -24,8 +24,8 @@ jobs:
             .env.example \
             LICENSE \
             README.md \
+            scripts \
             start.bat \
-            start.vbs \
             stop.bat \
             start.sh \
             stop.sh

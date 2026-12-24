@@ -21,42 +21,4 @@ if [ ! -d "node_modules" ]; then
   npm install --omit=dev
 fi
 
-PORT_NUM="${PORT:-3000}"
-URL="http://localhost:${PORT_NUM}"
-HEALTH_URL="http://127.0.0.1:${PORT_NUM}/api/health"
-mkdir -p data
-
-open_browser() {
-  if command -v open >/dev/null 2>&1; then
-    open "${URL}" >/dev/null 2>&1 || true
-  elif command -v xdg-open >/dev/null 2>&1; then
-    xdg-open "${URL}" >/dev/null 2>&1 || true
-  fi
-}
-
-# If already running, just open the browser
-if curl -sf "${HEALTH_URL}" >/dev/null 2>&1; then
-  open_browser
-  exit 0
-fi
-
-# Start server in the background; Node opens the browser once listening
-nohup env OPEN_BROWSER=1 npm start > data/server.log 2>&1 &
-SERVER_PID=$!
-echo "${SERVER_PID}" > data/server.pid
-
-# Wait until /api/health responds before exiting
-for _ in $(seq 1 50); do
-  if curl -sf "${HEALTH_URL}" >/dev/null 2>&1; then
-    echo "Citation Checker running at ${URL} (PID ${SERVER_PID})."
-    echo "Run ./stop.sh to stop the server."
-    exit 0
-  fi
-  if ! kill -0 "${SERVER_PID}" >/dev/null 2>&1; then
-    echo "[ERROR] Citation Checker failed to start. Check data/server.log."
-    exit 1
-  fi
-  sleep 0.3
-done
-
-echo "Server is still starting — open ${URL} in a moment (logs: data/server.log)."
+exec node scripts/launch.mjs

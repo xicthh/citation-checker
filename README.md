@@ -9,8 +9,8 @@ Built with **Antigravity**.
 Requires **Node.js 22.13+** from [nodejs.org](https://nodejs.org/).
 
 1. Download the latest ZIP from [**Releases**](https://github.com/xicthh/citation-checker/releases) and unzip it.
-2. Launch it (runs in the background with **no terminal window** and opens your browser automatically once ready):
-   - **Windows:** double-click `start.vbs` *(stop anytime with `stop.bat`)*
+2. Launch it (starts in the background, opens your browser, and closes the terminal window automatically):
+   - **Windows:** double-click `start.bat` *(stop anytime with `stop.bat`)*
    - **macOS / Linux:** run `./start.sh` *(stop anytime with `./stop.sh`)*
 
 *(On first run, dependencies install automatically. Logs are saved to `data/server.log`.)*

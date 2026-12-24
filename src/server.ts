@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { fireAndForget, startCachePruner } from "./lib/background";
@@ -78,6 +80,17 @@ const app = createApp({
   scheduleBackground: fireAndForget,
 });
 
+const pidFile = process.env.PID_FILE?.trim();
+
+function removePidFile(): void {
+  if (!pidFile) return;
+  try {
+    fs.unlinkSync(pidFile);
+  } catch {
+    // ignore missing pid file
+  }
+}
+
 const server = serve(
   {
     fetch: app.fetch,
@@ -85,6 +98,10 @@ const server = serve(
     hostname: config.host,
   },
   (info) => {
+    if (pidFile) {
+      fs.mkdirSync(path.dirname(pidFile), { recursive: true });
+      fs.writeFileSync(pidFile, `${process.pid}\n`, "utf8");
+    }
     const url = `http://localhost:${info.port}`;
     console.log(
       JSON.stringify({
@@ -143,6 +160,7 @@ function shutdown(signal: string): void {
   shuttingDown = true;
   console.log(JSON.stringify({ message: "shutting down", signal }));
   clearInterval(pruneTimer);
+  removePidFile();
   server.close(() => {
     db.close();
     process.exit(0);
