@@ -8,11 +8,12 @@ Built with **Antigravity**.
 
 Requires **Node.js 22.13+** from [nodejs.org](https://nodejs.org/).
 
-1. Download the ZIP from **Releases** (or **Code → Download ZIP**) and unzip it.
-2. Run:
-   - **Windows:** double-click `start.bat`
-   - **macOS / Linux:** `./start.sh`
-3. Open **http://localhost:3000** (opens automatically). Keep the terminal window open while using the app.
+1. Download the latest ZIP from [**Releases**](https://github.com/xicthh/citation-checker/releases) and unzip it.
+2. Launch it (runs in the background with **no terminal window** and opens your browser automatically once ready):
+   - **Windows:** double-click `start.vbs` *(stop anytime with `stop.bat`)*
+   - **macOS / Linux:** run `./start.sh` *(stop anytime with `./stop.sh`)*
+
+*(On first run, dependencies install automatically. Logs are saved to `data/server.log`.)*
 
 ## CLI / Docker
 
