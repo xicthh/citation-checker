@@ -36,24 +36,28 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          path: release-assets
+          path: built-exes
           merge-multiple: true
-      - name: Build source zip
+      - name: Package executable zips (exe + data folder)
         run: |
-          zip -r release-assets/citation-checker-${GITHUB_REF_NAME}.zip \
-            src \
-            public \
-            migrations \
-            package.json \
-            package-lock.json \
-            .env.example \
-            LICENSE \
-            README.md \
-            scripts \
-            start.bat \
-            stop.bat \
-            start.sh \
-            stop.sh
+          mkdir -p release-assets
+          for bin in built-exes/citation-checker-*; do
+            [ -f "$bin" ] || continue
+            filename="$(basename "$bin")"
+            base="${filename%.exe}"
+            stage="stage-${base}"
+            rm -rf "$stage"
+            mkdir -p "$stage/data"
+            cp "$bin" "$stage/$filename"
+            if [[ "$filename" != *.exe ]]; then
+              chmod +x "$stage/$filename"
+            fi
+            (cd "$stage" && zip -r "../release-assets/${base}.zip" "$filename" data/)
+            rm -rf "$stage"
+          done
+      - name: Generate SHA-256 checksums
+        run: |
+          (cd release-assets && sha256sum *.zip > SHA256SUMS.txt)
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

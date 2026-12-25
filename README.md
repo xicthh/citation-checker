@@ -6,14 +6,15 @@ Built with **Antigravity**.
 
 ## Download & Run (No Install)
 
-1. Download the executable for your OS from [**Releases**](https://github.com/xicthh/citation-checker/releases):
-   - **Windows:** `citation-checker-windows-x64.exe`
-   - **macOS:** `citation-checker-macos-arm64`
-   - **Linux:** `citation-checker-linux-x64`
-2. Double-click it (no Node.js install needed). Your browser opens automatically at **http://localhost:3000**.
-3. Click **Quit App** in the top-right corner (or close the window) when done.
+1. Download the ZIP for your OS from [**Releases**](https://github.com/xicthh/citation-checker/releases):
+   - **Windows:** `citation-checker-windows-x64.zip`
+   - **macOS:** `citation-checker-macos-arm64.zip`
+   - **Linux:** `citation-checker-linux-x64.zip`
+2. Unzip it (contains only the executable and a `data/` folder).
+3. Double-click the executable — no Node.js install needed. Your browser opens automatically at **http://localhost:3000**.
+4. Click **Quit App** in the top-right corner (or close the window) when done.
 
-*(Data is saved locally in `./data/citations.db` next to the executable.)*
+*(Note: because the executable is unsigned, Windows SmartScreen or macOS Gatekeeper may show a one-time warning.)*
 
 ## CLI / Docker
 
