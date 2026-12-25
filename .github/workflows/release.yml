@@ -1,4 +1,4 @@
-name: Release Zip
+name: Release
 
 on:
   push:
@@ -9,13 +9,38 @@ permissions:
   contents: write
 
 jobs:
+  build-exe:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build:exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe-${{ matrix.os }}
+          path: dist/citation-checker-*
+
   release:
+    needs: build-exe
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build release zip
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Build source zip
         run: |
-          zip -r citation-checker-${GITHUB_REF_NAME}.zip \
+          zip -r release-assets/citation-checker-${GITHUB_REF_NAME}.zip \
             src \
             public \
             migrations \
@@ -29,7 +54,7 @@ jobs:
             stop.bat \
             start.sh \
             stop.sh
-      - name: Create GitHub Release
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: citation-checker-${GITHUB_REF_NAME}.zip
+          files: release-assets/*

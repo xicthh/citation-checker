@@ -628,4 +628,73 @@ describe("HTTP routes, session privacy, exports, security headers & static asset
     expect(undone.run.notFoundCount).toBe(1);
     expect(undone.citations.find((c) => c.id === unverifiedId)?.formattedSuggestion).toBeNull();
   });
+
+  it("serves embedded static assets and supports opt-in localhost-only POST /api/shutdown", async () => {
+    const db = openSqliteDatabase(":memory:");
+    openDbs.push(db);
+    const onShutdown = vi.fn();
+    const embeddedAssets = new Map([
+      [
+        "/index.html",
+        {
+          contentType: "text/html; charset=utf-8",
+          body: new TextEncoder().encode("<!doctype html><h1>Embedded UI</h1>"),
+        },
+      ],
+      [
+        "/app.js",
+        {
+          contentType: "application/javascript; charset=utf-8",
+          body: new TextEncoder().encode("console.log('embedded');"),
+        },
+      ],
+    ]);
+
+    const app = createApp(
+      { DB: db },
+      { embeddedAssets, allowShutdown: true, onShutdown }
+    );
+
+    const indexRes = await app.request("http://localhost:3000/");
+    expect(indexRes.status).toBe(200);
+    expect(indexRes.headers.get("Content-Type")).toContain("text/html");
+    expect(await indexRes.text()).toContain("Embedded UI");
+
+    const jsRes = await app.request("http://localhost:3000/app.js");
+    expect(jsRes.status).toBe(200);
+    expect(jsRes.headers.get("Content-Type")).toContain("javascript");
+    expect(await jsRes.text()).toContain("embedded");
+
+    const headRes = await app.request("http://localhost:3000/", { method: "HEAD" });
+    expect(headRes.status).toBe(200);
+    expect(await headRes.text()).toBe("");
+
+    const healthRes = await app.request("http://localhost:3000/api/health");
+    expect(await healthRes.json()).toEqual({
+      ok: true,
+      service: "citation-checker",
+      canShutdown: true,
+    });
+
+    const remoteShutdown = await app.request("https://example.com/api/shutdown", {
+      method: "POST",
+    });
+    expect(remoteShutdown.status).toBe(403);
+    expect(onShutdown).not.toHaveBeenCalled();
+
+    const localShutdown = await app.request("http://localhost:3000/api/shutdown", {
+      method: "POST",
+    });
+    expect(localShutdown.status).toBe(200);
+    expect(await localShutdown.json()).toEqual({ ok: true, shuttingDown: true });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(onShutdown).toHaveBeenCalledTimes(1);
+
+    // Default app (allowShutdown unset) returns 404 for /api/shutdown
+    const defaultCtx = createTestContext();
+    const disabledShutdown = await defaultCtx.app.request("http://localhost:3000/api/shutdown", {
+      method: "POST",
+    });
+    expect(disabledShutdown.status).toBe(404);
+  });
 });

@@ -21,8 +21,19 @@ import type {
   SourceType,
 } from "../types";
 
+export interface MigrationEntry {
+  name: string;
+  sql: string;
+}
+
 const DEFAULT_DB_PATH = "./data/citations.db";
-const DEFAULT_MIGRATIONS_DIR = fileURLToPath(new URL("../../migrations", import.meta.url));
+
+function getDefaultMigrationsDir(): string {
+  if (typeof import.meta?.url === "string" && import.meta.url) {
+    return fileURLToPath(new URL("../../migrations", import.meta.url));
+  }
+  return path.resolve(process.cwd(), "migrations");
+}
 
 function normalizeSqlParams(params: unknown[]): SQLInputValue[] {
   return params.map((param) => (param === undefined ? null : (param as SQLInputValue)));
@@ -62,7 +73,7 @@ class SqlitePreparedStatement implements PreparedStatement {
   }
 }
 
-function applyMigrations(db: DatabaseSync, migrationsDir: string): void {
+function applyMigrations(db: DatabaseSync, migrationsOrDir: string | MigrationEntry[]): void {
   db.exec(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
        name TEXT PRIMARY KEY,
@@ -75,19 +86,24 @@ function applyMigrations(db: DatabaseSync, migrationsDir: string): void {
     .all() as Array<{ name: string }>;
   const applied = new Set(appliedRows.map((row) => row.name));
 
-  const files = fs
-    .readdirSync(migrationsDir)
-    .filter((file) => file.endsWith(".sql"))
-    .sort((a, b) => a.localeCompare(b));
+  const entries: MigrationEntry[] = Array.isArray(migrationsOrDir)
+    ? [...migrationsOrDir].sort((a, b) => a.name.localeCompare(b.name))
+    : fs
+        .readdirSync(migrationsOrDir)
+        .filter((file) => file.endsWith(".sql"))
+        .sort((a, b) => a.localeCompare(b))
+        .map((file) => ({
+          name: file,
+          sql: fs.readFileSync(path.join(migrationsOrDir, file), "utf8"),
+        }));
 
-  for (const file of files) {
-    if (applied.has(file)) continue;
-    const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
+  for (const entry of entries) {
+    if (applied.has(entry.name)) continue;
     db.exec("BEGIN");
     try {
-      db.exec(sql);
+      db.exec(entry.sql);
       db.prepare(`INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)`).run(
-        file,
+        entry.name,
         new Date().toISOString()
       );
       db.exec("COMMIT");
@@ -100,7 +116,7 @@ function applyMigrations(db: DatabaseSync, migrationsDir: string): void {
 
 export function openSqliteDatabase(
   dbPath: string = DEFAULT_DB_PATH,
-  migrationsDir: string = DEFAULT_MIGRATIONS_DIR
+  migrationsOrDir?: string | MigrationEntry[]
 ): DatabaseClient {
   const isMemory = dbPath === ":memory:";
   const resolvedPath = isMemory ? ":memory:" : path.resolve(dbPath);
@@ -116,7 +132,7 @@ export function openSqliteDatabase(
     if (!isMemory) {
       db.exec("PRAGMA journal_mode = WAL;");
     }
-    applyMigrations(db, migrationsDir);
+    applyMigrations(db, migrationsOrDir ?? getDefaultMigrationsDir());
   } catch (error) {
     db.close();
     throw error;

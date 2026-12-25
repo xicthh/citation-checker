@@ -4,22 +4,25 @@ Self-hostable academic citation checker (**Node.js 22**, **Hono**, **SQLite**). 
 
 Built with **Antigravity**.
 
-## Download & Run
+## Download & Run (No Install)
 
-Requires **Node.js 22.13+** from [nodejs.org](https://nodejs.org/).
+1. Download the executable for your OS from [**Releases**](https://github.com/xicthh/citation-checker/releases):
+   - **Windows:** `citation-checker-windows-x64.exe`
+   - **macOS:** `citation-checker-macos-arm64`
+   - **Linux:** `citation-checker-linux-x64`
+2. Double-click it (no Node.js install needed). Your browser opens automatically at **http://localhost:3000**.
+3. Click **Quit App** in the top-right corner (or close the window) when done.
 
-1. Download the latest ZIP from [**Releases**](https://github.com/xicthh/citation-checker/releases) and unzip it.
-2. Launch it (starts in the background, opens your browser, and closes the terminal window automatically):
-   - **Windows:** double-click `start.bat` *(stop anytime with `stop.bat`)*
-   - **macOS / Linux:** run `./start.sh` *(stop anytime with `./stop.sh`)*
-
-*(On first run, dependencies install automatically. Logs are saved to `data/server.log`.)*
+*(Data is saved locally in `./data/citations.db` next to the executable.)*
 
 ## CLI / Docker
 
 ```bash
-# Node.js
+# Node.js 22.13+
 npm install && npm start
+
+# Build standalone executable locally
+npm run build:exe
 
 # Docker
 docker compose up --build

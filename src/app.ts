@@ -7,6 +7,11 @@ import { createAuditsRoute } from "./routes/audits";
 import { createExportRoute } from "./routes/export";
 import type { AppEnv } from "./types";
 
+export interface EmbeddedAsset {
+  contentType: string;
+  body: Uint8Array;
+}
+
 const BASE_SECURITY_HEADERS: ReadonlyArray<[string, string]> = [
   ["X-Content-Type-Options", "nosniff"],
   ["X-Frame-Options", "DENY"],
@@ -19,11 +24,23 @@ const BASE_SECURITY_HEADERS: ReadonlyArray<[string, string]> = [
 ];
 
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
-const DEFAULT_PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+function getDefaultPublicDir(): string {
+  if (typeof import.meta?.url === "string" && import.meta.url) {
+    return fileURLToPath(new URL("../public", import.meta.url));
+  }
+  return path.resolve(process.cwd(), "public");
+}
 
 export function createApp(
   appEnv: AppEnv,
-  options: { publicDir?: string } = {}
+  options: {
+    publicDir?: string;
+    embeddedAssets?: ReadonlyMap<string, EmbeddedAsset>;
+    allowShutdown?: boolean;
+    onShutdown?: () => void;
+  } = {}
 ): Hono {
   const app = new Hono({ strict: false });
 
@@ -83,11 +100,30 @@ export function createApp(
   });
 
   app.get("/api/health", (c) => {
+    if (options.allowShutdown) {
+      return c.json({
+        ok: true,
+        service: "citation-checker",
+        canShutdown: true,
+      });
+    }
     return c.json({
       ok: true,
       service: "citation-checker",
     });
   });
+
+  if (options.allowShutdown && options.onShutdown) {
+    const onShutdown = options.onShutdown;
+    app.post("/api/shutdown", (c) => {
+      const host = new URL(c.req.url).hostname.toLowerCase();
+      if (!LOOPBACK_HOSTS.has(host)) {
+        return c.json({ error: "Shutdown is only allowed from localhost." }, 403);
+      }
+      setTimeout(() => onShutdown(), 150);
+      return c.json({ ok: true, shuttingDown: true });
+    });
+  }
 
   app.route("/api/audits", createAuditsRoute(appEnv));
   app.route("/api/audits", createExportRoute(appEnv));
@@ -95,9 +131,34 @@ export function createApp(
   app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
   app.route("/mcp", createMcpRoute(appEnv));
 
-  const publicDir = options.publicDir ?? DEFAULT_PUBLIC_DIR;
-  const root = path.relative(process.cwd(), publicDir) || ".";
-  app.use("*", serveStatic({ root }));
+  if (options.embeddedAssets) {
+    const assets = options.embeddedAssets;
+    app.use("*", async (c, next) => {
+      if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+        await next();
+        return;
+      }
+      const pathname = new URL(c.req.url).pathname;
+      const key = pathname === "/" ? "/index.html" : pathname;
+      const asset = assets.get(key);
+      if (!asset) {
+        await next();
+        return;
+      }
+      return new Response(c.req.method === "HEAD" ? null : Buffer.from(asset.body), {
+        status: 200,
+        headers: {
+          "Content-Type": asset.contentType,
+          "Cache-Control": key === "/index.html" ? "no-cache" : "public, max-age=3600",
+        },
+      });
+    });
+  } else {
+    const publicDir = options.publicDir ?? getDefaultPublicDir();
+    const root = path.relative(process.cwd(), publicDir) || ".";
+    app.use("*", serveStatic({ root }));
+  }
+
   app.notFound((c) => c.text("Not found.", 404));
 
   return app;

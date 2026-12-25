@@ -1756,7 +1756,44 @@ el("audit-form").addEventListener("submit", async (e) => {
   }
 });
 
+async function initQuitButton() {
+  const btn = el("quit-app-btn");
+  if (!btn) return;
+  try {
+    const res = await fetch("/api/health");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || data.canShutdown !== true) return;
+    btn.classList.remove("hidden");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      btn.textContent = "Stopping…";
+      try {
+        await fetch("/api/shutdown", { method: "POST" });
+      } catch {
+        // server may exit immediately after replying
+      }
+      const main = document.querySelector("main.layout");
+      if (main) {
+        main.innerHTML =
+          '<section class="card empty-state" style="grid-column: 1 / -1; max-width: 560px; margin: 48px auto;">' +
+          "<h2>Citation Checker stopped</h2>" +
+          '<p class="muted">You can safely close this browser tab.</p>' +
+          "</section>";
+      }
+      try {
+        window.close();
+      } catch {
+        // browser may block closing tabs not opened by script
+      }
+    });
+  } catch {
+    // ignore health probe errors
+  }
+}
+
 initControls();
+initQuitButton();
 fetchHistory().then(() => {
   const hashMatch = window.location.hash.match(/^#audit=([a-f0-9-]+)$/i);
   if (hashMatch) loadRun(hashMatch[1], false);
